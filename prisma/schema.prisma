@@ -1,0 +1,195 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id             String          @id @default(cuid())
+  username       String          @unique
+  email          String?         @unique
+  passwordHash   String
+  role           String          @default("USER") // "USER" | "ADMIN"
+  rating         Int             @default(1200)
+  peakRating     Int             @default(1200)
+  weeklyPoints   Int             @default(1000)
+  monthlyPoints  Int             @default(1000)
+  wins           Int             @default(0)
+  losses         Int             @default(0)
+  gamesPlayed    Int             @default(0)
+  coins          Int             @default(250)
+  flameSaves     Int             @default(3)
+  isPremium      Boolean         @default(false)
+  streak         Int             @default(1)
+  countryCode    String?
+  isBanned       Boolean         @default(false)
+  equippedOrb1     String          @default("orb-classic-blue")
+  equippedOrb2     String          @default("orb-classic-red")
+  equippedWall     String          @default("wall-classic")
+  equippedBoard    String          @default("board-ivory")
+  equippedCard     String          @default("card-ivory")
+  equippedAvatar   String          @default("avatar-default")
+  equippedFrame    String          @default("frame-none")
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  matchesAsP0       Match[]            @relation("MatchPlayer0")
+  matchesAsP1       Match[]            @relation("MatchPlayer1")
+  ratingHistory     RatingHistory[]
+  inventory         UserInventory[]
+  puzzleCompletions PuzzleCompletion[]
+}
+
+model Match {
+  id                String          @id @default(cuid())
+  roomCode          String
+  mode              String          // "quickmatch" | "private" | "public"
+  gameMode          String          @default("classic_1v1")
+  timeControl       String
+  wallsPerPlayer    Int             @default(10)
+  player0Id         String?
+  player0Name       String
+  player0RatingPre  Int             @default(1200)
+  player0RatingPost Int             @default(1200)
+  player1Id         String?
+  player1Name       String
+  player1RatingPre  Int             @default(1200)
+  player1RatingPost Int             @default(1200)
+  winnerIndex       Int?
+  winReason         String?
+  totalPlies        Int             @default(0)
+  analysisJson      String?
+  createdAt         DateTime        @default(now())
+  finishedAt        DateTime?
+
+  player0      User?           @relation("MatchPlayer0", fields: [player0Id], references: [id], onDelete: SetNull)
+  player1      User?           @relation("MatchPlayer1", fields: [player1Id], references: [id], onDelete: SetNull)
+  moves        MoveRecord[]
+  ratingEvents RatingHistory[]
+
+  @@index([roomCode])
+  @@index([createdAt(sort: Desc)])
+}
+
+model MoveRecord {
+  id          String   @id @default(cuid())
+  matchId     String
+  ply         Int
+  playerIndex Int
+  actionType  String
+  notation    String
+  payloadJson String
+  createdAt   DateTime @default(now())
+
+  match Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
+
+  @@index([matchId, ply])
+}
+
+model RatingHistory {
+  id        String   @id @default(cuid())
+  userId    String
+  matchId   String?
+  rating    Int
+  delta     Int
+  createdAt DateTime @default(now())
+
+  user  User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  match Match? @relation(fields: [matchId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt(sort: Desc)])
+}
+
+model BotProfile {
+  id                String   @id
+  name              String
+  title             String
+  quote             String
+  elo               Int
+  tier              String   // "beginner" | "intermediate" | "master"
+  difficulty        String   // "casual" | "tactical" | "master"
+  avatarEmoji       String
+  avatarColor       String
+  isPremium         Boolean  @default(false)
+  isLockedByDefault Boolean  @default(false)
+  sortOrder         Int      @default(0)
+  enabled           Boolean  @default(true)
+  updatedAt         DateTime @updatedAt
+}
+
+model ShopItem {
+  id               String          @id
+  sku              String          @unique
+  name             String
+  category         String          // "orbs" | "walls" | "boards" | "avatars" | "frames" | "saves"
+  subGroup         String
+  priceCoins       Int             @default(0)
+  isPremiumOnly    Boolean         @default(false)
+  previewColor     String
+  previewSecondary String?
+  previewEmoji     String?
+  countryCode      String?
+  enabled          Boolean         @default(true)
+  sortOrder        Int             @default(0)
+
+  owners UserInventory[]
+}
+
+model UserInventory {
+  id         String   @id @default(cuid())
+  userId     String
+  itemId     String
+  acquiredAt DateTime @default(now())
+
+  user User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  item ShopItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, itemId])
+}
+
+model DailyPuzzle {
+  id           String             @id
+  title        String
+  description  String
+  difficulty   String
+  rewardCoins  Int                @default(50)
+  activeDate   String
+  enabled      Boolean            @default(true)
+  stateJson    String
+  hint         String
+  solutionJson String
+  updatedAt    DateTime           @updatedAt
+
+  completions PuzzleCompletion[]
+}
+
+model PuzzleCompletion {
+  id       String   @id @default(cuid())
+  userId   String
+  puzzleId String
+  solvedAt DateTime @default(now())
+
+  user   User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  puzzle DailyPuzzle @relation(fields: [puzzleId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, puzzleId])
+}
+
+model Friendship {
+  id          String   @id @default(cuid())
+  requesterId String
+  addresseeId String
+  status      String   @default("pending") // "pending" | "accepted"
+  createdAt   DateTime @default(now())
+
+  @@unique([requesterId, addresseeId])
+}
+
+model AppSetting {
+  key       String   @id
+  valueJson String
+  updatedAt DateTime @updatedAt
+}
