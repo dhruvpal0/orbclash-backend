@@ -15,7 +15,7 @@ export async function initDatabase() {
     }
     try {
         const connectPromise = prisma.$connect().then(() => prisma.$queryRaw `SELECT 1`);
-        const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error('PostgreSQL connection timeout (2500ms)')), 2500));
+        const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error('PostgreSQL connection timeout (10000ms)')), 10_000));
         await Promise.race([connectPromise, timeoutPromise]);
         dbReady = true;
         console.log('[DB] Connected to PostgreSQL via Prisma.');
